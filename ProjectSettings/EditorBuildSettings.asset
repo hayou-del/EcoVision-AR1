@@ -6,7 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes: []
   m_configObjects:
+    UnityEditor.XR.ARKit.ARKitSettings: {fileID: 11400000, guid: 5b4540e0bbc1b77428852672791597a4, type: 2}
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 289c1b55c9541489481df5cc06664110, type: 3}
     com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: d6aac85e594f5e14cacde2a7695d9ab1, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 2b0cf91ead1f024429ecdb525b992cbb, type: 2}
   m_UseUCBPForAssetBundles: 0
