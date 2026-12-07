@@ -1,0 +1,40 @@
+name: Compile EcoVision iOS export
+on:
+  push:
+    branches: ['feature/final-project-integration']
+    paths: ['ios-build-request.txt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download generated Unity Xcode project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download ios-export-input --repo "$GITHUB_REPOSITORY" --pattern EcoVision-iOS.zip --dir "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/export"
+          ditto -x -k "$RUNNER_TEMP/EcoVision-iOS.zip" "$RUNNER_TEMP/export"
+      - name: Compile for physical iPhone (unsigned)
+        run: |
+          set -euo pipefail
+          PROJECT=$(find "$RUNNER_TEMP/export" -name Unity-iPhone.xcodeproj -type d -print -quit)
+          test -n "$PROJECT"
+          xcodebuild -version
+          xcodebuild -project "$PROJECT" -scheme Unity-iPhone -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/$(basename "$APP")"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/EcoVision-AR-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EcoVision-AR-unsigned-IPA
+          path: EcoVision-AR-unsigned.ipa
+          retention-days: 3
