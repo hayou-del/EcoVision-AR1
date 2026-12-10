@@ -15,7 +15,11 @@ public class EcoVisionApp : MonoBehaviour {
  string city="Tangier"; int collectionChoice; bool saved;
  ARCameraManager cameraManager; ARRaycastManager raycast; ARPlaneManager planes; ARSession session;
  GameObject bin; Vector2 scroll; int question, score; string feedback=""; bool answered;
- GUIStyle title, body, button, card, small;
+ GUIStyle title, body, button, card, small, secondary, badgeStyle, navStyle;
+ Texture2D hero, binArt, darkCard, lightCard, primaryDark, primaryLight;
+ static readonly Color Forest=new Color(.063f,.184f,.145f), Lime=new Color(.73f,.91f,.54f), Paper=new Color(.94f,.96f,.91f), Ink=new Color(.08f,.23f,.17f);
+ GUIStyle toggleStyle;
+ bool Light => page==Page.Result||page==Page.Guide||page==Page.History||page==Page.Confirm;
  readonly List<ARRaycastHit> hits=new();
  static readonly string[] Questions={"Can loose lithium batteries go in mixed recycling?","Should paper be clean and dry?","Are bin colors universal?","Can greasy cardboard contaminate clean paper?"};
  static readonly bool[] Answers={false,true,false,true};
@@ -124,48 +128,102 @@ public class EcoVisionApp : MonoBehaviour {
   for(int y=0;y<n;y++)for(int x=0;x<n;x++){float dx=Mathf.Max(radius-x-0.5f,x+0.5f-(n-radius));float dy=Mathf.Max(radius-y-0.5f,y+0.5f-(n-radius));float a=Mathf.Clamp01(radius-Mathf.Sqrt(Mathf.Max(0,dx)*Mathf.Max(0,dx)+Mathf.Max(0,dy)*Mathf.Max(0,dy)));tex.SetPixel(x,y,new Color(color.r,color.g,color.b,a));}
   tex.Apply();return tex;
  }
- void Styles(){
-  Color green=new Color(.08f,.39f,.25f), ink=new Color(.10f,.20f,.16f);
-  title=new GUIStyle(GUI.skin.label){fontSize=32,fontStyle=FontStyle.Bold,wordWrap=true};title.normal.textColor=green;
-  body=new GUIStyle(GUI.skin.label){fontSize=19,wordWrap=true};body.normal.textColor=ink;
-  small=new GUIStyle(body){fontSize=18};
-  button=new GUIStyle(GUI.skin.button){fontSize=20,fontStyle=FontStyle.Bold,wordWrap=true,padding=new RectOffset(15,15,12,12)};button.normal.textColor=Color.white;button.border=new RectOffset(14,14,14,14);button.normal.background=Rounded(green);button.hover.background=button.normal.background;button.active.background=Rounded(new Color(.04f,.25f,.15f));button.hover.textColor=Color.white;button.active.textColor=Color.white;
-  card=new GUIStyle(GUI.skin.box){padding=new RectOffset(16,16,16,16)};card.border=new RectOffset(14,14,14,14);card.normal.background=Rounded(new Color(.94f,.97f,.94f));
+ Texture2D Illustration(bool isBin){
+  const int w=240,h=200;var t=new Texture2D(w,h,TextureFormat.RGBA32,false);
+  var clear=new Color(0,0,0,0);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   float u=(x-120)/100f,v=(y-100)/100f;Color c=clear;
+   if(isBin){
+    if(u*u/.77f+Mathf.Pow((v+.77f)/.15f,2)<1)c=new Color(.14f,.26f,.18f,.15f);
+    if(v>-.65f&&v<.48f&&Mathf.Abs(u)<.40f+.09f*v)c=Color.Lerp(new Color(.10f,.43f,.27f),new Color(.35f,.65f,.35f),(u+.5f));
+    if(v>.44f&&v<.59f&&Mathf.Abs(u)<.53f)c=new Color(.12f,.33f,.21f);
+    if(v>.59f&&v<.68f&&Mathf.Abs(u)<.17f)c=new Color(.13f,.38f,.22f);
+    if(Mathf.Abs(v+.12f)<.045f&&Mathf.Abs(u)<.22f)c=Paper;
+    if(Mathf.Abs(v+.23f)<.025f&&Mathf.Abs(u)<.14f)c=Paper;
+   }else{
+    float d=u*u+v*v;
+    if(d<.72f){c=Color.Lerp(new Color(.20f,.49f,.43f),new Color(.49f,.78f,.62f),Mathf.Clamp01((u+v+1.5f)/3f));
+     if(Mathf.Sin(u*9f+Mathf.Sin(v*8f)*1.5f)+Mathf.Cos(v*11f-u*3f)>.45f)c=Lime;}
+    float a=(u+.64f)*.7f+(v+.42f)*.7f,b=(v+.42f)*.7f-(u+.64f)*.7f;
+    if(a*a/.16f+b*b/.035f<1)c=new Color(.42f,.72f,.38f);
+    a=(u-.73f)*.7f-(v-.42f)*.7f;b=(v-.42f)*.7f+(u-.73f)*.7f;
+    if(a*a/.18f+b*b/.045f<1)c=Lime;
+   }
+   t.SetPixel(x,y,c);
+  }t.Apply();return t;
  }
- Texture2D Texture(Color c){var t=new Texture2D(1,1);t.SetPixel(0,0,c);t.Apply();return t;}
- void B(string text,Action action){GUILayout.Space(5);if(GUILayout.Button(text,button,GUILayout.MinHeight(52)))action();}
+ void Art(Texture2D tex,float height){var area=GUILayoutUtility.GetRect(1,height,GUILayout.ExpandWidth(true));GUI.DrawTexture(area,tex,ScaleMode.ScaleToFit,true);}
+ void Styles(){
+  title=new GUIStyle(GUI.skin.label){fontSize=36,fontStyle=FontStyle.Bold,wordWrap=true};
+  body=new GUIStyle(GUI.skin.label){fontSize=19,wordWrap=true};
+  small=new GUIStyle(body){fontSize=15,fontStyle=FontStyle.Bold};
+  button=new GUIStyle(GUI.skin.button){fontSize=20,fontStyle=FontStyle.Bold,wordWrap=true,padding=new RectOffset(15,15,12,12),border=new RectOffset(14,14,14,14)};
+  card=new GUIStyle(GUI.skin.box){padding=new RectOffset(20,20,18,18),border=new RectOffset(14,14,14,14)};
+  toggleStyle=new GUIStyle(GUI.skin.toggle){fontSize=17,wordWrap=true};secondary=new GUIStyle(button);navStyle=new GUIStyle(button){fontSize=13,padding=new RectOffset(4,4,8,8)};
+  badgeStyle=new GUIStyle(body){fontSize=16,fontStyle=FontStyle.Bold,padding=new RectOffset(12,12,7,7),border=new RectOffset(14,14,14,14)};
+  darkCard=Rounded(new Color(.11f,.27f,.21f));lightCard=Rounded(Color.white);primaryDark=Rounded(Lime);primaryLight=Rounded(new Color(.10f,.40f,.27f));
+  badgeStyle.normal.background=Rounded(new Color(.97f,.86f,.55f));badgeStyle.normal.textColor=new Color(.28f,.19f,.04f);
+  hero=Illustration(false);binArt=Illustration(true);
+ }
+ void Theme(){
+  title.normal.textColor=Light?Ink:Color.white;body.normal.textColor=Light?Ink:new Color(.85f,.92f,.87f);small.normal.textColor=Light?new Color(.25f,.45f,.34f):Lime;
+  card.normal.background=Light?lightCard:darkCard;toggleStyle.normal.textColor=toggleStyle.onNormal.textColor=toggleStyle.hover.textColor=toggleStyle.onHover.textColor=Light?Ink:Color.white;
+  button.normal.background=button.hover.background=button.active.background=Light?primaryLight:primaryDark;
+  button.normal.textColor=button.hover.textColor=button.active.textColor=Light?Color.white:Ink;
+  secondary.normal.background=secondary.hover.background=secondary.active.background=Light?lightCard:darkCard;
+  secondary.normal.textColor=secondary.hover.textColor=secondary.active.textColor=Light?Ink:Color.white;
+  navStyle.normal.background=navStyle.hover.background=navStyle.active.background=darkCard;
+  navStyle.normal.textColor=navStyle.hover.textColor=navStyle.active.textColor=Lime;
+ }
+ void B(string text,Action action){GUILayout.Space(7);if(GUILayout.Button(text,button,GUILayout.MinHeight(54)))action();}
+ void S(string text,Action action){GUILayout.Space(5);if(GUILayout.Button(text,secondary,GUILayout.MinHeight(46)))action();}
  void T(string text)=>GUILayout.Label(text,body);
- void Header(string text){GUILayout.Label("ECOVISION  /  AR",small);GUILayout.Label(text,title);GUILayout.Space(10);}
+ void Header(string text){GUILayout.Label("E C O V I S I O N   /   A R",small);GUILayout.Space(6);GUILayout.Label(text,title);GUILayout.Space(12);}
+ void Nav(){GUILayout.BeginHorizontal();if(GUILayout.Button("Accueil",navStyle,GUILayout.Height(44)))Go(Page.Home);if(GUILayout.Button("Guide",navStyle,GUILayout.Height(44))){query="";Go(Page.Guide);}if(GUILayout.Button("Historique",navStyle,GUILayout.Height(44)))Go(Page.History);GUILayout.EndHorizontal();}
+ static string MaterialName(string value)=>value switch {"Plastic"=>"Plastique","Metal"=>"Métal","Glass"=>"Verre","Organic"=>"Organique","Paper"=>"Papier","Cardboard"=>"Carton","Special"=>"Spécial","Mixed"=>"Mixte","Residual"=>"Résiduel",_=>"Inconnu"};
+ static string ItemName(string value)=>value switch {"Plastic bottle"=>"Bouteille en plastique","Plastic bag"=>"Sac plastique","Plastic food tray"=>"Barquette plastique","Yogurt cup"=>"Pot de yaourt","Styrofoam"=>"Polystyrène","Plastic sachet"=>"Sachet plastique","Office paper"=>"Papier de bureau","Newspaper"=>"Journal","Receipt"=>"Ticket de caisse","Tissue"=>"Mouchoir","Cardboard box"=>"Boîte en carton","Greasy pizza box"=>"Carton de pizza gras","Egg carton"=>"Boîte à œufs","Glass bottle"=>"Bouteille en verre","Glass jar"=>"Bocal en verre","Broken glass"=>"Verre cassé","Mirror"=>"Miroir","Ceramic plate"=>"Assiette en céramique","Aluminum can"=>"Canette aluminium","Steel food can"=>"Boîte de conserve","Aluminum foil"=>"Papier aluminium","Aerosol can"=>"Aérosol","Fruit peel"=>"Épluchure de fruit","Vegetable scraps"=>"Restes de légumes","Meat leftovers"=>"Restes de viande","Coffee grounds"=>"Marc de café","AA battery"=>"Pile AA","Lithium battery"=>"Batterie lithium","Old phone"=>"Ancien téléphone","Cable"=>"Câble","Milk carton"=>"Brique de lait","Chip packet"=>"Sachet de chips","Disposable diaper"=>"Couche jetable","Expired medicine"=>"Médicament périmé","Paint container"=>"Pot de peinture","Unknown object"=>"Objet inconnu",_=>value};
+ static string StatusName(string value)=>value switch {"Recyclable"=>"Recyclable","Conditionally recyclable"=>"Sous conditions","Non-recyclable"=>"Non recyclable","Compostable where accepted"=>"Compostable si accepté","Special collection required"=>"Collecte spéciale","Unknown"=>"Inconnu",_=>value};
  void OnGUI(){
-  if(title==null)Styles();
+  if(title==null)Styles(); Theme();
   float scale=Math.Min(Screen.width/440f,Screen.height/750f);GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
   var safe=Screen.safeArea;var r=new Rect(safe.x/scale,(Screen.height-safe.yMax)/scale,safe.width/scale,safe.height/scale);
   bool live=page==Page.Scan||page==Page.AR;
-  if(!live){GUI.color=new Color(.98f,.99f,.97f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;}
+  if(!live){GUI.color=Light?Paper:Forest;GUI.DrawTexture(new Rect(0,0,Screen.width/scale,Screen.height/scale),Texture2D.whiteTexture);GUI.color=Color.white;}
   GUILayout.BeginArea(new Rect(r.x+12,r.y+8,r.width-24,r.height-16));
-  if(live){GUILayout.BeginVertical(card);Header(page==Page.Scan?"Scan an item":"Place the recycling bin");T(page==Page.Scan?"Center one object in the camera.":"Move slowly, then tap a detected horizontal surface.");GUILayout.EndVertical();GUILayout.FlexibleSpace();
+  if(live){GUILayout.BeginVertical(card);Header(page==Page.Scan?"Scanner":"Trier en AR");T(page==Page.Scan?"Centrez votre objet dans le cadre.":"Déplacez lentement le téléphone, puis touchez une surface horizontale.");GUILayout.EndVertical();GUILayout.FlexibleSpace();
     if(page==Page.Scan){DrawFrame(new Rect((r.width-24)*.12f,r.height*.25f,(r.width-24)*.76f,r.height*.33f));}
     GUILayout.BeginVertical(card);
-    if(page==Page.Scan){if(busy)T("Analyzing image...");else if(permissionPending)T("Waiting for camera access...");else B("Scan now",()=>StartCoroutine(Scan()));B("Find item manually (no AI)",()=>{category="Unknown";confidence=-1;Go(Page.Confirm);});}
-    else{T("Illustrative sorting route — not an actual local bin.");T(selected.category+" • "+selected.collection);T("Tracking: "+ARSession.state);B("Reset placement",()=>{if(bin!=null)Destroy(bin);bin=null;});B("Non-AR instructions",()=>Go(Page.Result));}
-    if(error!="")T(error);B("Back",()=>Go(page==Page.AR?Page.Result:Page.Home));GUILayout.EndVertical();GUILayout.EndArea();return;
+    if(page==Page.Scan){if(busy)T("Analyse en cours…");else if(permissionPending)T("Autorisation de la caméra…");else B("Scanner maintenant",()=>StartCoroutine(Scan()));S("Choisir manuellement (sans IA)",()=>{category="Unknown";confidence=-1;Go(Page.Confirm);});}
+    else{T("Bac pédagogique — ne représente pas un bac local réel.");T(selected.category+" • "+selected.collection);T("Tracking: "+ARSession.state);B("Replacer le bac",()=>{if(bin!=null)Destroy(bin);bin=null;});S("Consignes sans AR",()=>Go(Page.Result));}
+    if(error!="")T(error);S("Retour",()=>Go(page==Page.AR?Page.Result:Page.Home));GUILayout.EndVertical();GUILayout.EndArea();return;
   }
   scroll=GUILayout.BeginScrollView(scroll);
   switch(page){
-   case Page.Splash:Header("Recycle smarter.");T("Loading your offline guide...");break;
-   case Page.Home:Header("Small acts. Cleaner Morocco.");GUILayout.BeginVertical(card);T("MOROCCO  /  "+city);T("Scan everyday waste and learn what to do with it — even without a recycling bin nearby.");B("Start AI scan",StartScan);GUILayout.EndVertical();GUILayout.Space(10);B("Recycling guide",()=>{query="";Go(Page.Guide);});B("Scan history",()=>Go(Page.History));B("Educational quiz",()=>{question=score=0;answered=false;feedback="";Go(Page.Quiz);});B("About & city settings",()=>Go(Page.About));break;
-   case Page.Confirm:Header("Confirm the item");T(confidence<0?"Manual selection — no AI result":$"AI: {category} • {confidence:P0} model score. Not an object identity.");T("Confirm the item yourself. The AI recognizes only metal, plastic, glass and organic materials; its score can be wrong. Paper, cardboard and hazardous objects need manual confirmation.");T("Search by item name, or show all materials.");query=GUILayout.TextField(query,GUILayout.Height(40));B("Show all materials",()=>{showAll=true;query="";});foreach(var item in catalog.items.Where(i=>(query.Length==0?showAll||category=="Unknown"||i.category==category||i.category=="Special":i.name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)))B(item.name,()=>Choose(item));B("Scan again",StartScan);break;
-   case Page.Result:Header(selected.name);T(confidence<0?"Manual selection":$"AI material: {category} • {confidence:P0}");T("Confirmed item: "+selected.category);if(saved)T("Saved. Rescan to create a new history entry.");T("1 / Is the item dirty or does it contain food?");
-   bool dirty=GUILayout.Toggle(contaminated," Yes, food or dirt remains");if(dirty!=contaminated)saved=false;contaminated=dirty;int oldChoice=collectionChoice;
-   T("2 / Is separate collection available in "+city+"?");
-   if(GUILayout.Toggle(collectionChoice==0," I do not know"))collectionChoice=0;
-   if(GUILayout.Toggle(collectionChoice==1," Yes, collector accepts this item"))collectionChoice=1;
-   if(GUILayout.Toggle(collectionChoice==2," No separate collection available"))collectionChoice=2;
-   accepted=collectionChoice==1;if(oldChoice!=collectionChoice)saved=false;GUILayout.BeginVertical(card);T(RecyclingKnowledge.Status(selected,contaminated,accepted));T(RecyclingKnowledge.Guidance(selected));T(LocalRoute());GUILayout.EndVertical();B(saved?"Saved to history":"Save to history",Save);B("See sorting example in AR",()=>Go(Page.AR));B("Scan again",StartScan);B("Home",()=>Go(Page.Home));break;
-   case Page.Guide:Header("Recycling guide");query=GUILayout.TextField(query,GUILayout.Height(40));foreach(var item in catalog.items.Where(i=>i.name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||i.category.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))B(item.name+" / "+item.category,()=>{category="Unknown";confidence=-1;Choose(item);});B("Home",()=>Go(Page.Home));break;
-   case Page.History:Header("Scan history");if(log.records.Count==0)T("No saved scans yet.");foreach(var record in log.records){GUILayout.BeginVertical(card);T(record.date+"  •  "+record.item);T(record.status+" / "+record.category);T(record.instructions);GUILayout.EndVertical();}B("Clear history",()=>{if(error=="Tap Clear history again to confirm."){log.records.Clear();Persist();error="History cleared.";}else error="Tap Clear history again to confirm.";});B("Home",()=>Go(Page.Home));break;
-   case Page.Quiz:Header("Eco quiz");if(question>=Questions.Length){T($"Score: {score}/{Questions.Length}");B("Home",()=>Go(Page.Home));break;}T($"{question+1}/{Questions.Length}  {Questions[question]}");if(!answered){B("Yes",()=>Answer(true));B("No",()=>Answer(false));}else{T(feedback);B("Next",()=>{question++;answered=false;});}B("Home",()=>Go(Page.Home));break;
-   case Page.About:Header("EcoVision AR 2.0");CityPicker();T("University project • Offline recycling education\nUnity 6 / C# / AR Foundation / ARKit / Unity Inference Engine\nMobileNetV3-Small: Divyansh Shukla (MIT). Four material classes; real-world reliability is limited.\nAlways confirm local collection rules in Morocco or your municipality.");B("Home",()=>Go(Page.Home));break;
+   case Page.Splash:Header("Un geste pour demain.");Art(hero,245);T("Chargement du guide hors ligne…");break;
+   case Page.Home:
+    Header("Un geste pour demain.");
+    GUILayout.Label("MAROC  /  "+city.ToUpperInvariant(),small);
+    Art(hero,245);
+    T("Scannez un déchet. Découvrez comment le trier et protégez votre environnement.");
+    B("Scanner",StartScan);GUILayout.Space(12);
+    GUILayout.BeginVertical(card);GUILayout.Label("APPRENDRE ET AGIR",small);
+    S("Guide du recyclage",()=>{query="";Go(Page.Guide);});S("Quiz écologique",()=>{question=score=0;answered=false;feedback="";Go(Page.Quiz);});S("Ville et à propos",()=>Go(Page.About));GUILayout.EndVertical();
+    GUILayout.Space(12);Nav();break;
+   case Page.Confirm:Header("Confirmer le déchet");T(confidence<0?"Sélection manuelle — sans IA":$"IA : {MaterialName(category)} • {confidence:P0}. Matériau estimé, pas identité de l’objet.");T("Confirmez le déchet. L’IA reconnaît uniquement le métal, le plastique, le verre et les matières organiques. Elle peut se tromper.");T("Recherchez un déchet ou affichez tous les matériaux.");query=GUILayout.TextField(query,GUILayout.Height(40));S("Afficher tous les matériaux",()=>{showAll=true;query="";});foreach(var item in catalog.items.Where(i=>(query.Length==0?showAll||category=="Unknown"||i.category==category||i.category=="Special":(i.name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||ItemName(i.name).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))))B(ItemName(item.name),()=>Choose(item));S("Scanner à nouveau",StartScan);break;
+   case Page.Result:
+   GUILayout.Label("RÉSULTAT",small);Art(binArt,150);Header(MaterialName(selected.category));T(ItemName(selected.name));
+   GUILayout.Label(StatusName(RecyclingKnowledge.Status(selected,contaminated,accepted)),badgeStyle);
+   T(confidence<0?"Sélection manuelle":$"IA : {MaterialName(category)} • {confidence:P0}");if(saved)T("Saved. Rescan to create a new history entry.");T("1 / L’objet contient-il des restes ou des saletés ?");
+   bool dirty=GUILayout.Toggle(contaminated," Oui, il reste des saletés ou aliments",toggleStyle);if(dirty!=contaminated)saved=false;contaminated=dirty;int oldChoice=collectionChoice;
+   T("2 / Une collecte séparée est-elle disponible à "+city+" ?");
+   if(GUILayout.Toggle(collectionChoice==0," Je ne sais pas",toggleStyle))collectionChoice=0;
+   if(GUILayout.Toggle(collectionChoice==1," Oui, ce déchet est accepté",toggleStyle))collectionChoice=1;
+   if(GUILayout.Toggle(collectionChoice==2," Non, aucune collecte séparée",toggleStyle))collectionChoice=2;
+   accepted=collectionChoice==1;if(oldChoice!=collectionChoice)saved=false;GUILayout.BeginVertical(card);GUILayout.Label("COMMENT TRIER ?",small);T("1. "+selected.preparation);T("2. "+selected.collection);T("3. Vérifier la collecte locale.");T(RecyclingKnowledge.Guidance(selected));T(LocalRoute());GUILayout.EndVertical();B("Voir en AR",()=>Go(Page.AR));S(saved?"Enregistré":"Enregistrer",Save);S("Scanner à nouveau",StartScan);S("Accueil",()=>Go(Page.Home));break;
+   case Page.Guide:Header("Guide du recyclage");query=GUILayout.TextField(query,GUILayout.Height(40));foreach(var item in catalog.items.Where(i=>(i.name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||ItemName(i.name).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)||i.category.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))B(ItemName(item.name)+" / "+MaterialName(item.category),()=>{category="Unknown";confidence=-1;Choose(item);});S("Accueil",()=>Go(Page.Home));break;
+   case Page.History:Header("Historique");if(log.records.Count==0)T("No saved scans yet.");foreach(var record in log.records){GUILayout.BeginVertical(card);T(record.date+"  •  "+record.item);T(record.status+" / "+record.category);T(record.instructions);GUILayout.EndVertical();}B("Clear history",()=>{if(error=="Tap Clear history again to confirm."){log.records.Clear();Persist();error="History cleared.";}else error="Tap Clear history again to confirm.";});S("Accueil",()=>Go(Page.Home));break;
+   case Page.Quiz:Header("Quiz écologique");if(question>=Questions.Length){T($"Score: {score}/{Questions.Length}");S("Accueil",()=>Go(Page.Home));break;}T($"{question+1}/{Questions.Length}  {Questions[question]}");if(!answered){B("Yes",()=>Answer(true));B("No",()=>Answer(false));}else{T(feedback);B("Next",()=>{question++;answered=false;});}S("Accueil",()=>Go(Page.Home));break;
+   case Page.About:Header("EcoVision AR 2.0");CityPicker();T("University project • Offline recycling education\nUnity 6 / C# / AR Foundation / ARKit / Unity Inference Engine\nMobileNetV3-Small: Divyansh Shukla (MIT). Four material classes; real-world reliability is limited.\nAlways confirm local collection rules in Morocco or your municipality.");S("Accueil",()=>Go(Page.Home));break;
   }
   if(error!="")T(error);GUILayout.EndScrollView();GUILayout.EndArea();
  }
