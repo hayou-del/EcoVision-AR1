@@ -39,3 +39,12 @@ Git history exposes the account hayou-del and two commits only. The user reports
 - US EPA lithium-ion batteries: https://www.epa.gov/recycle/used-lithium-ion-batteries
 - US EPA household hazardous waste: https://www.epa.gov/hw/household-hazardous-waste-hhw
 These are general technical and safety references; collection availability must be checked locally.
+
+## V2 — Morocco field-test update (2026-12-10)
+- AR camera scan waits up to three seconds for an actual CPU frame; permission messaging is based on AR camera state rather than an unconditional legacy webcam error.
+- City preferences (Tangier, Rabat, Casablanca, other Morocco) saved locally. Collection availability is explicitly user-reported, not a verified directory.
+- Results distinguish material suitability, contamination and confirmed access to collection; AR bins are educational examples rather than local infrastructure.
+- Refreshed rounded interface, visible scanner corners, clearer AI limitations and manual override.
+- Existing ONNX model is unchanged; no accuracy improvement is claimed.
+- The V1 iOS export and Xcode compilation succeeded and the user supplied a physical iPhone screenshot with live AR camera preview but misleading authorization message. V2 requires a new Unity export and device retest. No V2 Unity/Xcode compilation was performed in this environment.
+- Morocco context: World Bank, Municipal Solid Waste Management Support Program (2024): https://www.worldbank.org/en/news/press-release/2024/11/26/world-bank-approves-new-us-250-million-program-to-strengthen-morocco-s-municipal-solid-waste-management
