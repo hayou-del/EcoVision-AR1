@@ -2,7 +2,7 @@ name: Compile EcoVision iOS export
 on:
   push:
     branches: ['feature/final-project-integration']
-    paths: ['ios-build-request.txt', '.github/workflows/compile-ios-export.yml']
+    paths: ['ios-build-request.txt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,9 +17,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download ios-export-input --repo "$GITHUB_REPOSITORY" --pattern EcoVision-iOS.zip --dir "$RUNNER_TEMP"
+          gh release download ios-export-v3 --repo "$GITHUB_REPOSITORY" --pattern EcoVision-iOS-V3.zip --dir "$RUNNER_TEMP"
           mkdir -p "$RUNNER_TEMP/export"
-          ditto -x -k "$RUNNER_TEMP/EcoVision-iOS.zip" "$RUNNER_TEMP/export"
+          ditto -x -k "$RUNNER_TEMP/EcoVision-iOS-V3.zip" "$RUNNER_TEMP/export"
       - name: Compile for physical iPhone (unsigned)
         run: |
           set -euo pipefail
@@ -33,9 +33,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           ditto "$APP" "$RUNNER_TEMP/ipa/Payload/$(basename "$APP")"
           cd "$RUNNER_TEMP/ipa"
-          zip -qry "$GITHUB_WORKSPACE/EcoVision-AR-unsigned.ipa" Payload
+          zip -qry "$GITHUB_WORKSPACE/EcoVision-AR-V3-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: EcoVision-AR-unsigned-IPA
-          path: EcoVision-AR-unsigned.ipa
+          name: EcoVision-AR-V3-unsigned-IPA
+          path: EcoVision-AR-V3-unsigned.ipa
           retention-days: 3
