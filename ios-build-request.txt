@@ -1,1 +1,1 @@
-Compile uploaded EcoVision-iOS.zip (draft ios-export-input).
+Compile EcoVision AR V3 from ios-export-v3
